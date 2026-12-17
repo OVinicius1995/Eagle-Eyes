@@ -114,11 +114,12 @@ public sealed class RecordingSession : IDisposable
                 var pending = OwnFile("final.mp4");
                 await Run(ffmpegPath, ["-hide_banner", "-nostdin", "-n", "-f", "concat", "-safe", "1", "-i", list, "-map", "0:v:0", "-c", "copy", "-an", "-movflags", "+faststart", pending], TimeSpan.FromMinutes(5));
                 completed = await Validate(pending);
+                var fileName = RecordingFiles.GetFileName(DateTime.Now);
                 // Move with overwrite=false atomically reserves a unique final name.
                 for (int i = 0; ; i++)
                 {
                     var suffix = i == 0 ? "" : $"-{i}";
-                    var candidate = Path.Combine(outputDirectory, $"EagleEyes-{DateTime.Now:yyyyMMdd-HHmmss}{suffix}.mp4");
+                    var candidate = Path.Combine(outputDirectory, $"{fileName}{suffix}.mp4");
                     try { File.Move(pending, candidate, false); result = candidate; break; }
                     catch (IOException) when (File.Exists(candidate)) { }
                 }

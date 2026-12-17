@@ -19,6 +19,17 @@ internal static class Native
     [DllImport("user32.dll", SetLastError = true)] internal static extern bool RegisterHotKey(IntPtr window, int id, uint modifiers, uint key);
     [DllImport("user32.dll")] internal static extern bool UnregisterHotKey(IntPtr window, int id);
     [DllImport("user32.dll")] internal static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    static extern int SHParseDisplayName(string name, IntPtr bindContext, out IntPtr item, uint attributes, IntPtr resultAttributes);
+    [DllImport("shell32.dll")]
+    static extern int SHOpenFolderAndSelectItems(IntPtr item, uint count, IntPtr selection, uint flags);
+
+    internal static void SelectFileInExplorer(string path)
+    {
+        Marshal.ThrowExceptionForHR(SHParseDisplayName(path, IntPtr.Zero, out var item, 0, IntPtr.Zero));
+        try { Marshal.ThrowExceptionForHR(SHOpenFolderAndSelectItems(item, 0, IntPtr.Zero, 0)); }
+        finally { Marshal.FreeCoTaskMem(item); }
+    }
     internal static List<Monitor> Monitors() { var result = new List<Monitor>(); EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (IntPtr h, IntPtr d, ref RECT r, IntPtr p) => { var i = new MONITORINFOEX { Size = Marshal.SizeOf<MONITORINFOEX>(), Device = "" }; if (GetMonitorInfo(h, ref i)) result.Add(new(i.Device, i.Monitor, i.Work)); return true; }, IntPtr.Zero); return result; }
     internal static void Place(Window window, RECT bounds) { var h = new WindowInteropHelper(window).EnsureHandle(); SetWindowPos(h, IntPtr.Zero, bounds.Left, bounds.Top, bounds.Width, bounds.Height, 0x14); }
     internal static RECT Rectangle(int x, int y, int w, int h) => new() { Left = x, Top = y, Right = x + w, Bottom = y + h };

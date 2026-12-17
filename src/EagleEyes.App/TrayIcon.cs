@@ -1,4 +1,4 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -50,10 +50,13 @@ internal sealed class TrayIcon : IDisposable
         menu = new ContextMenu { Placement = PlacementMode.MousePoint, Opacity = 0 };
         var show = new MenuItem { Header = "Mostrar controles" }; show.Click += (_, _) => window.ShowControls();
         var exit = new MenuItem { Header = "Sair" }; exit.Click += async (_, _) => await window.ExitFromTrayAsync();
-        menu.Items.Add(show); menu.Items.Add(new Separator()); menu.Items.Add(exit);
+        var latest = new MenuItem { Header = "Localizar última gravação" };
+        latest.Click += (_, _) => window.LocateLatestRecording();
+        menu.Items.Add(show); menu.Items.Add(latest); menu.Items.Add(new Separator()); menu.Items.Add(exit);
         menu.Opened += (_, _) =>
         {
             if (PresentationSource.FromVisual(menu) is HwndSource popup) Native.SetWindowDisplayAffinity(popup.Handle, 0x11);
+            latest.IsEnabled = window.CanLocateLatestRecording;
             menu.Opacity = 1;
         };
         menu.Closed += (_, _) => menu.Opacity = 0;

@@ -49,6 +49,20 @@ try{
  Assert ([Convert]::ToBase64String([IO.File]::ReadAllBytes($settingsPath))-eq [Convert]::ToBase64String($savedBytes)) 'Cancel leaves persisted preferences unchanged'
  Invoke 'Recolher barra';$null=Wait -name 'Expandir barra' -kind Button
  Assert ([EagleBrandNative]::PostMessage($mainHandle,0x8056,[IntPtr]1,[IntPtr]0x203)) 'Native tray doubleclick callback accepted';$null=Wait -name 'Gravar vídeo' -kind Button;Assert ($null-ne (Find -name 'Recolher barra' -kind Button)) 'Tray ShowControls expands idle toolbar'
+ Tray-Menu $mainHandle;$null=Wait -name 'Localizar última gravação' -kind MenuItem;Assert ($null-ne (Find -name 'Localizar última gravação' -kind MenuItem)) 'Tray exposes latest recording action while idle';Invoke 'Localizar última gravação' MenuItem
+ $null=Wait -name 'Nenhuma gravação encontrada na pasta de saída.';Assert ($null-ne (Find -name 'Nenhuma gravação encontrada na pasta de saída.')) 'Empty recording folder shows a friendly message';Invoke Entendi
+ $oldVideo=Join-Path $newOutput 'EagleEyes-20261231-235959.mp4';$latestVideo=Join-Path $newOutput 'EagleEyes-01-01-2027 - 00h00m00s.mp4'
+ 'test' | Set-Content -LiteralPath $oldVideo,$latestVideo;[IO.File]::SetLastWriteTimeUtc($oldVideo,[datetime]'2026-12-31T23:59:59Z');[IO.File]::SetLastWriteTimeUtc($latestVideo,[datetime]'2027-01-01T00:00:00Z')
+ $shell=New-Object -ComObject Shell.Application;$previousExplorerHandles=@($shell.Windows() | ForEach-Object {$_.HWND});$selectedWindow=$null
+ try {
+  Tray-Menu $mainHandle;Invoke 'Localizar última gravação' MenuItem
+  $until=(Get-Date).AddSeconds(10)
+  do {
+   foreach($explorer in @($shell.Windows())){try{$selection=$explorer.Document.SelectedItems();if($explorer.Document.Folder.Self.Path -eq $newOutput-and $selection.Count-eq 1-and $selection.Item(0).Path-eq $latestVideo){$selectedWindow=$explorer;break}}catch{}}
+   if($selectedWindow){break};Start-Sleep -Milliseconds 200
+  }while((Get-Date)-lt $until)
+  Assert ($null-ne $selectedWindow) 'Latest recording is selected in Windows Explorer'
+ } finally {if($selectedWindow-and $previousExplorerHandles-notcontains $selectedWindow.HWND){$selectedWindow.Quit()};Remove-Item -LiteralPath $oldVideo,$latestVideo}
  Tray-Menu $mainHandle;Invoke 'Mostrar controles' MenuItem
  if($RequireBrandingReport){$until=(Get-Date).AddSeconds(8);while(!(Test-Path -LiteralPath $brandingReport)-and (Get-Date)-lt $until){Start-Sleep -Milliseconds 100};Assert (Test-Path -LiteralPath $brandingReport) 'Branding report created';$brand=Get-Content -Raw -LiteralPath $brandingReport|ConvertFrom-Json;$report.branding=$brand;Assert ($brand.trayRegistered) 'Shell notification icon registered'}
  if($TrayGuard){

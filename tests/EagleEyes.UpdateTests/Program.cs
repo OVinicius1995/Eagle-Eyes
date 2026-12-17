@@ -9,6 +9,8 @@ Check(UpdateService.Parse(Feed("v1.1.99"), current) == null, "no downgrade");
 Check(UpdateService.Parse(Feed("v1.3.0", draft: true), current) == null, "draft ignored");
 Check(UpdateService.Parse(Feed("v1.3.0", preview: true), current) == null, "preview ignored");
 Check(UpdateService.Parse(Feed("v1.3.0-beta.1"), current) == null, "preview tag ignored");
+var patch = UpdateService.Parse(Feed("v1.4.2"), new Version(1, 4, 1, 0));
+Check(patch?.Version == new Version(1, 4, 2) && patch.Installer.AbsoluteUri.EndsWith("/v1.4.2/EagleEyes-1.4.2-win-x64-Setup.exe"), "Installed 1.4.1 discovers the 1.4.2 installer");
 foreach (var bad in new[] { "1.3", "v1.3.0.0", "v1.3.-1", "v1.3.0/evil", "v1.3.0?x=1", "v999999999999.0.0", "v1.3. 0", "vv1.3.0", "" }) Check(UpdateService.Parse(Feed(bad), current) == null, "reject tag " + bad);
 var newer = UpdateService.Parse(Feed("v1.10.0"), current)!;
 Check(newer.Version == new Version(1, 10, 0), "numeric version comparison");
@@ -52,5 +54,23 @@ if (args.Contains("--live"))
     using var cancel = new CancellationTokenSource(); cancel.Cancel();
     bool cancelled = false; try { await UpdateService.CheckAsync(current, cancel.Token); } catch (OperationCanceledException) { cancelled = true; }
     Check(cancelled, "cancelled network operation");
+}
+var candidateIndex = Array.IndexOf(args, "--candidate");
+if (candidateIndex >= 0)
+{
+    if (candidateIndex + 1 >= args.Length) throw new ArgumentException("Provide the installer path after --candidate.");
+    var installer = new FileInfo(args[candidateIndex + 1]);
+    await using var input = installer.OpenRead();
+    var digest = Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(input));
+    input.Position = 0;
+    var candidateFeed = JsonSerializer.Serialize(new
+    {
+        tag_name = "v1.4.2", draft = false, prerelease = false,
+        assets = new[] { new { name = installer.Name, size = installer.Length, digest = "sha256:" + digest } }
+    });
+    var candidate = UpdateService.Parse(candidateFeed, new Version(1, 4, 1, 0));
+    Check(candidate?.Size == installer.Length && candidate.Installer.AbsoluteUri.EndsWith("/v1.4.2/" + installer.Name), "Actual 1.4.2 release asset is accepted by the 1.4.1 updater");
+    await UpdateService.CopyVerifiedAsync(input, Stream.Null, candidate!, CancellationToken.None);
+    Check(true, "Actual installer passes the updater size and SHA-256 validation");
 }
 Console.WriteLine($"{passed} update checks passed.");

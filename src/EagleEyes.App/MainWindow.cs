@@ -132,6 +132,30 @@ internal sealed class MainWindow : Window
         Activate();
     }
 
+    internal bool CanLocateLatestRecording => !busy && !Active && !OwnedWindows.Cast<Window>().Any(window => window.IsVisible);
+
+    internal void LocateLatestRecording()
+    {
+        if (!CanLocateLatestRecording) return;
+        try
+        {
+            var latest = RecordingFiles.FindLatest(settings.OutputDirectory);
+            if (latest != null)
+            {
+                Native.SelectFileInExplorer(latest);
+                return;
+            }
+            ShowControls();
+            UserMessages.Show(this, "Nenhuma gravação encontrada na pasta de saída.");
+        }
+        catch (Exception ex)
+        {
+            AppLog.Write("locate-latest-recording", ex);
+            ShowControls();
+            UserMessages.Show(this, "Não foi possível localizar a última gravação.", settings.OutputDirectory);
+        }
+    }
+
     internal async Task ExitFromTrayAsync()
     {
         if (busy) return;

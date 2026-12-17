@@ -19,6 +19,30 @@ async Task Reject(Func<Task> action, string message)
     try { await action(); } catch { Assert(true, message); return; }
     throw new Exception("Expected rejection: " + message);
 }
+var previousCulture = System.Globalization.CultureInfo.CurrentCulture;
+try
+{
+    System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+    Assert(RecordingFiles.GetFileName(new DateTime(2026, 12, 17, 14, 35, 8)) == "EagleEyes-17-12-2026 - 14h35m08s", "Filename always follows Brazilian date and 24-hour time");
+    Assert(RecordingFiles.GetFileName(new DateTime(2027, 1, 1)) == "EagleEyes-01-01-2027 - 00h00m00s", "Filename handles midnight and new year");
+}
+finally { System.Globalization.CultureInfo.CurrentCulture = previousCulture; }
+var recordings = Path.Combine(artifacts, "latest-recording");
+Assert(RecordingFiles.FindLatest(recordings) == null, "Missing recording folder has no latest video");
+Directory.CreateDirectory(recordings);
+Assert(RecordingFiles.FindLatest(recordings) == null, "Empty recording folder has no latest video");
+var older = Path.Combine(recordings, "EagleEyes-20261231-235959.mp4");
+var newest = Path.Combine(recordings, "EagleEyes-01-01-2027 - 00h00m00s.mp4");
+var unrelated = Path.Combine(recordings, "other-video.mp4");
+var temporary = Path.Combine(recordings, ".eagle-eyes-session-test");
+Directory.CreateDirectory(temporary);
+foreach (var file in new[] { older, newest, unrelated, Path.Combine(temporary, "EagleEyes-incomplete.mp4") }) File.WriteAllText(file, "test");
+File.SetLastWriteTimeUtc(older, new DateTime(2026, 12, 31, 23, 59, 59, DateTimeKind.Utc));
+File.SetLastWriteTimeUtc(newest, new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+File.SetLastWriteTimeUtc(unrelated, new DateTime(2027, 1, 2, 0, 0, 0, DateTimeKind.Utc));
+Assert(RecordingFiles.FindLatest(recordings) == newest, "Latest video is selected across date formats and ignores unrelated files and session folders");
+File.SetLastWriteTimeUtc(older, new DateTime(2027, 1, 3, 0, 0, 0, DateTimeKind.Utc));
+Assert(RecordingFiles.FindLatest(recordings) == older, "Previous-version recording remains discoverable");
 using (var session = new RecordingSession(ffmpeg, ffprobe))
 {
     Assert(session.State == RecordingState.Idle, "New session is Idle");
@@ -61,6 +85,8 @@ if (args.Contains("--live"))
     var output = await session.StopAsync();
     Assert(!Directory.Exists(firstDirectory) && session.RecoveryDirectory == null, "Successful save removes current session folder");
     Assert(File.Exists(output) && new FileInfo(output).Length > 1000, "Final MP4 exists after two pauses");
+    Assert(Path.GetDirectoryName(output) == artifacts, "Final MP4 is saved directly in the chosen directory");
+    Assert(DateTime.TryParseExact(Path.GetFileName(output), "'EagleEyes-'dd-MM-yyyy - HH'h'mm'm'ss's.mp4'", System.Globalization.CultureInfo.GetCultureInfo("pt-BR"), System.Globalization.DateTimeStyles.None, out _), "Filename uses Brazilian day-month-year and 24-hour time with seconds");
     var start = new ProcessStartInfo(ffprobe) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
     foreach (var arg in new[] { "-v", "error", "-show_streams", "-show_format", "-of", "json", output }) start.ArgumentList.Add(arg);
     using var probe = Process.Start(start)!;

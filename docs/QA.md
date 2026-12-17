@@ -209,3 +209,13 @@ Em 24/11/2026, Presentation descartou com o mouse um print marcado durante a gra
 ## Instalador 1.4.1 — 24/11/2026
 
 Installer-Smoke com -VerifyEngineReuse passou em 36 verificações. O log do upgrade 1.4.0 → 1.4.1 registrou a reutilização, sem download do ZIP. Em duas reinstalações isoladas, remover ffprobe.exe e corromper ffmpeg.exe acionaram o download e restauraram os hashes originais. O aplicativo instalado gravou um MP4 H.264 após duas pausas. Evidência em .test-artifacts/installer-c7b33066c436480b8d264382fb5f1b29/result.json.
+
+## Nome e localização das gravações — 17/12/2026
+
+O SDK .NET 11.0.101 compilou a versão 1.4.2 em Debug e Release sem avisos. `EagleEyes.Tests --live --faults` passou em 74 verificações, incluindo gravação real com duas pausas, data brasileira com segundos, nome único, saída na pasta escolhida e busca pela última modificação de arquivos com nomes antigos e novos. Os dois cenários de links simbólicos foram omitidos porque o Windows não concedeu o privilégio necessário. Evidência em `.test-artifacts/qa-d025a205b9714463ae6def90d929149e`.
+
+`EagleEyes.UpdateTests --live --candidate <instalador>` passou em 34 verificações. A resposta simulada de uma release estável 1.4.2 foi reconhecida pela versão 1.4.1. O instalador final passou pela validação de tamanho e SHA-256 do atualizador. A consulta, o download e a verificação SHA-256 da release pública 1.4.1 também passaram.
+
+`UI-Branding.ps1 -RequireBrandingReport` passou em 22 verificações. A opção Localizar última gravação mostrou uma mensagem quando a pasta estava vazia e selecionou o vídeo mais recente no Explorador após criar dois arquivos com formatos de nome diferentes. A chamada à API nativa do Windows corrigiu a seleção ausente na primeira abertura encontrada durante o teste interativo. Evidência em `.test-artifacts/brand-ui-1ec9cf29020945e08aa110a6e082285f/result.json`. Os diálogos e o aviso de atualização também passaram no teste de design, evidência em `.test-artifacts/design-c6666d063d194efc9fb09bc8d09aeee9`.
+
+O instalador final 1.4.2 passou em 28 verificações do `Installer-Smoke.ps1`, com a 1.4.1 como base. O upgrade reutilizou o motor FFmpeg verificado, sem novo download, preservou as preferências, os componentes e os vídeos de teste, gravou um MP4 H.264 chamado `EagleEyes-17-12-2026 - 09h06m55s.mp4` e concluiu a desinstalação isolada. Evidência em `.test-artifacts/installer-5a1bfaa35f8c46efa07237aef394f9eb/result.json`. A publicação da release no GitHub aguarda a liberação do usuário.

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -109,7 +108,7 @@ internal static class UserMessages
         var open = Button("Abrir pasta", window.Resources);
         open.Click += (_, _) =>
         {
-            try { Process.Start(new ProcessStartInfo("explorer.exe") { Arguments = "/select,\"" + output + "\"", UseShellExecute = true }); }
+            try { Native.SelectFileInExplorer(output); }
             catch (Exception ex) { AppLog.Write("open-folder", ex); Show(window, "Não foi possível abrir a pasta. Você pode acessá-la pelo Explorador de Arquivos.", output); }
         };
         var done = Button("Concluir", window.Resources, true); done.IsDefault = true; done.IsCancel = true;
