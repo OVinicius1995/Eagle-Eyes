@@ -38,7 +38,7 @@ internal sealed class SettingsWindow : Window
         var scroll = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         Grid.SetRow(scroll, 1); shell.Children.Add(scroll);
         Section(body, "Gravação");
-        Label(body, "Onde salvar seus vídeos");
+        Label(body, "Onde salvar seus vídeos e prints");
         var folderRow = new Grid { Margin = new Thickness(0, 0, 0, 19) };
         folderRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); folderRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var output = new TextBox { Text = settings.OutputDirectory, Height = 38, VerticalContentAlignment = VerticalAlignment.Center, Padding = new Thickness(10, 6, 10, 6) };
@@ -57,6 +57,23 @@ internal sealed class SettingsWindow : Window
         var monitor = new ComboBox { Height = 38, ItemsSource = monitors.Select((m, i) => $"Monitor {i + 1} · {m.Bounds.Width} × {m.Bounds.Height}").ToArray(), SelectedIndex = monitors.Count == 0 ? -1 : Math.Max(0, monitors.FindIndex(m => m.Device == settings.MonitorDevice)), IsEnabled = settings.FullMonitor };
         AutomationProperties.SetAutomationId(monitor, "MonitorChoice"); AutomationProperties.SetName(monitor, "Monitor"); monitorColumn.Children.Add(monitor); Grid.SetColumn(monitorColumn, 1); choices.Children.Add(monitorColumn); body.Children.Add(choices);
         mode.SelectionChanged += (_, _) => monitor.IsEnabled = mode.SelectedIndex == 1;
+
+        Section(body, "Prints");
+        var printMode = new ComboBox
+        {
+            Height = 38, ItemsSource = new[] { "Tela inteira", "Selecionar uma área" },
+            SelectedIndex = settings.SelectPrintArea ? 1 : 0
+        };
+        AutomationProperties.SetAutomationId(printMode, "PrintMode");
+        AutomationProperties.SetName(printMode, "Área do print");
+        body.Children.Add(printMode);
+        var printHelp = new TextBlock { Foreground = Ink, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 7, 0, 19) };
+        void UpdatePrintHelp() => printHelp.Text = printMode.SelectedIndex == 1
+            ? "Câmera ou Ctrl + Shift + S para selecionar e anotar. Ctrl + C copia e salva o print. Esc cancela."
+            : "A câmera e Ctrl + Shift + S capturam o monitor inteiro, inclusive durante a gravação.";
+        printMode.SelectionChanged += (_, _) => UpdatePrintHelp();
+        UpdatePrintHelp();
+        body.Children.Add(printHelp);
 
         Section(body, "Barra flutuante");
         var pin = new CheckBox { Content = "Manter os controles expandidos", IsChecked = settings.KeepExpanded, Margin = new Thickness(0, 0, 0, 10), Foreground = Brushes.White };
@@ -100,8 +117,12 @@ internal sealed class SettingsWindow : Window
             var previousUpdates = settings.CheckForUpdates; var previousOutput = settings.OutputDirectory; var previousFull = settings.FullMonitor; var previousPin = settings.KeepExpanded; var previousMonitor = settings.MonitorDevice;
             settings.CheckForUpdates = automaticUpdates.IsChecked == true; settings.OutputDirectory = output.Text.Trim(); settings.FullMonitor = mode.SelectedIndex == 1; settings.KeepExpanded = pin.IsChecked == true;
             if (monitor.SelectedIndex >= 0 && monitor.SelectedIndex < monitors.Count) settings.MonitorDevice = monitors[monitor.SelectedIndex].Device;
+            var previousPrint = settings.SelectPrintArea;
+            settings.SelectPrintArea = printMode.SelectedIndex == 1;
             try { settings.Save(); DialogResult = true; }
-            catch (Exception error) { settings.CheckForUpdates = previousUpdates; settings.OutputDirectory = previousOutput; settings.FullMonitor = previousFull; settings.KeepExpanded = previousPin; settings.MonitorDevice = previousMonitor; AppLog.Write("settings-save", error); UserMessages.Show(this, "Não foi possível salvar as configurações. Tente novamente.", error.Message); }
+            catch (Exception error) {
+                settings.SelectPrintArea = previousPrint;
+                settings.CheckForUpdates = previousUpdates; settings.OutputDirectory = previousOutput; settings.FullMonitor = previousFull; settings.KeepExpanded = previousPin; settings.MonitorDevice = previousMonitor; AppLog.Write("settings-save", error); UserMessages.Show(this, "Não foi possível salvar as configurações. Tente novamente.", error.Message); }
         };
         WindowDragBehavior.Attach(this); Loaded += (_, _) => Native.ClampToWorkArea(this);
     }

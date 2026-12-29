@@ -60,6 +60,6 @@ Veja [Instalação e atualizações](docs/INSTALLATION.md). O instalador inclui 
 
 ## Prints e marcações
 
-Clique na câmera ou pressione **Ctrl+Shift+S**. A captura já pode ser colada no Paint com **Ctrl+V**. Ela encolhe até uma miniatura no canto inferior direito. Após três segundos, o Eagle Eyes salva o PNG na pasta de saída. Clique na miniatura antes desse prazo para desenhar, trocar a cor ou desfazer o último traço. **Salvar print** grava o PNG e copia a versão editada. No editor, **Descartar print** fecha a captura sem gravar o PNG. O conteúdo atual da área de transferência é preservado. Com a barra ociosa, o print abrange o monitor configurado. Durante a gravação ou pausa, ele usa a região da sessão.
+Em **Configurações → Prints**, escolha **Tela inteira** ou **Selecionar uma área**. Use a câmera ou **Ctrl+Shift+S**. O modo de tela inteira captura o monitor completo mesmo durante a gravação de uma região e salva automaticamente após três segundos se você não abrir a miniatura. No modo de seleção, arraste para recortar, anote e pressione **Ctrl+C** para copiar e salvar ou **Esc** para cancelar. Veja as [ferramentas do editor](docs/releases/v1.5.0.md).
 
 Na barra de gravação, clique no lápis ou em uma das três cores e arraste sobre a região para marcar. Cada traço desaparece três segundos depois que você solta o mouse. Clique novamente no lápis para apagar as marcas e voltar a interagir com o aplicativo que está sendo gravado.

@@ -1,4 +1,4 @@
-﻿param([switch]$Live, [string]$OutputDirectory="artifacts/eagle-eyes")
+param([switch]$Live, [string]$OutputDirectory="artifacts/eagle-eyes")
 $ErrorActionPreference='Stop'
 $repoRoot=Split-Path $PSScriptRoot -Parent
 Push-Location $repoRoot
@@ -9,6 +9,8 @@ try {
     if($LASTEXITCODE -ne 0){throw 'Testes falharam.'}
     dotnet run --project tests/EagleEyes.UpdateTests -c Release --no-build
     if($LASTEXITCODE -ne 0){throw 'Testes de atualização falharam.'}
+    dotnet run --project tests/EagleEyes.PrintTests -c Release --no-build
+    if($LASTEXITCODE -ne 0){throw "Testes de prints falharam."}
     if($Live){
         dotnet run --project tests/EagleEyes.Tests -c Release --no-build -- --live
         if($LASTEXITCODE -ne 0){throw 'Prova real falhou.'}

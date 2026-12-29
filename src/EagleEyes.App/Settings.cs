@@ -10,6 +10,7 @@ internal sealed class Settings
     public double Offset { get; set; } = 0.45;
     public bool Expanded { get; set; } = true;
     public bool KeepExpanded { get; set; } = true;
+    public bool SelectPrintArea { get; set; }
     public bool FullMonitor { get; set; }
     public bool CheckForUpdates { get; set; } = true;
     public bool HideDuringCapture { get; set; } = true;

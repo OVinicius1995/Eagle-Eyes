@@ -238,3 +238,9 @@ O usuário autorizou publicar a 1.4.1 para testar a atualização na própria in
 As novas gravações são salvas na pasta escolhida com data brasileira, horário de 24 horas e segundos. O menu da bandeja localiza o MP4 mais recente pelo horário de modificação, incluindo gravações antigas. A API do Windows abre a pasta com o arquivo selecionado.
 
 O SDK .NET 11 estável compilou sem avisos. A captura real e os cenários de falha passaram em 74 verificações, o atualizador em 34, o menu da bandeja em 22 e o instalador em 28. A atualização isolada da 1.4.1 reutilizou o motor FFmpeg e gravou um novo MP4. As evidências estão em docs/QA.md. Próximo passo: validação do usuário e publicação da versão estável v1.4.2 no GitHub após sua autorização.
+
+A publicação de v1.4.2 foi autorizada pelo usuário e concluída em 17/12/2026. A release estável está disponível pelo atualizador. O teste de rede e download verificado passou após a publicação. Próxima etapa: atualização pelo aplicativo na instalação do usuário.
+
+## 1.5.0 — Editor de prints
+
+Modo de seleção, anotações e campo de texto adaptável integrados. Conferir a atualização em outro computador após a publicação.

@@ -30,12 +30,14 @@ internal sealed class MainWindow : Window
     bool screenshotPending, screenshotHotkey;
     PrintPreview? preview;
     Task? printWorkflow;
+    CancellationTokenSource? printSelection;
     DateTime printNoticeUntil;
     string printNotice = "";
     string PrintTip => screenshotHotkey ? "Tirar print (Ctrl+Shift+S)" : "Tirar print (atalho indisponível)";
-    string PrintHint(string target) => screenshotHotkey
-        ? $"Clique na câmera ou pressione Ctrl+Shift+S para tirar um print {target}."
-        : $"Clique na câmera para tirar um print {target}. O atalho está indisponível.";
+    string PrintTarget => settings.SelectPrintArea ? "de uma área que você selecionar" : "do monitor inteiro";
+    string PrintHint => screenshotHotkey
+        ? $"Clique na câmera ou pressione Ctrl+Shift+S para tirar um print {PrintTarget}."
+        : $"Clique na câmera para tirar um print {PrintTarget}. O atalho está indisponível.";
 
     Native.Monitor monitor = null!;
     bool Testing => args.Contains("--smoke-test") || args.Contains("--proof-recording") || args.Contains("--ux-test");
@@ -63,6 +65,7 @@ internal sealed class MainWindow : Window
             {
                 e.Cancel = true;
                 closing = true;
+                printSelection?.Cancel();
                 preview?.FinishForExit();
                 await pending;
                 _ = Dispatcher.BeginInvoke(Close);
@@ -89,7 +92,7 @@ internal sealed class MainWindow : Window
         };
         timer.Tick += (_, _) =>
         {
-            if (pendingUpdate == null || !settings.CheckForUpdates || busy || Active || !IsVisible || OwnedWindows.Cast<Window>().Any(w => w.IsVisible)) return;
+            if (pendingUpdate == null || !settings.CheckForUpdates || screenshotPending || busy || Active || !IsVisible || OwnedWindows.Cast<Window>().Any(w => w.IsVisible)) return;
             var release = pendingUpdate; pendingUpdate = null;
             OfferUpdate(this, release);
         };
@@ -218,7 +221,7 @@ internal sealed class MainWindow : Window
         var drag = new Border { Width = Vertical ? 54 : 12, Height = Vertical ? 12 : 54, Background = Brushes.Transparent, Cursor = Cursors.SizeAll, ToolTip = CaptureToolTip("Arraste para mover e encaixar na borda"), Child = new Path { Data = Geometry.Parse(Vertical ? "M17,3 L35,3 M17,7 L35,7" : "M3,17 L3,35 M7,17 L7,35"), Stroke = ink, StrokeThickness = 1 } };
         body.Children.Add(drag);
         duration = null; body.Children.Add(IconButton("Gravar vídeo", FunctionalIcon.Video, () => _ = Start(), 42));
-        body.Children.Add(IconButton(PrintTip, FunctionalIcon.Camera, () => _ = TakeScreenshot(), 36, PrintHint("do monitor selecionado")));
+        body.Children.Add(IconButton(PrintTip, FunctionalIcon.Camera, () => _ = TakeScreenshot(), 36, PrintHint));
         Dock();
     }
     void Dock()
@@ -335,7 +338,7 @@ internal sealed class MainWindow : Window
         Separator();
         var pause = IconButton(paused ? "Retomar gravação" : "Pausar gravação", paused ? FunctionalIcon.Play : FunctionalIcon.Pause, () => _ = PauseResume(), 36);
         pause.IsEnabled = !busy; row.Children.Add(pause);
-        row.Children.Add(IconButton(PrintTip, FunctionalIcon.Camera, () => _ = TakeScreenshot(), 32, PrintHint("da área da gravação")));
+        row.Children.Add(IconButton(PrintTip, FunctionalIcon.Camera, () => _ = TakeScreenshot(), 32, PrintHint));
         row.Children.Add(IconButton(annotations == null ? "Ativar lápis" : "Desativar lápis", FunctionalIcon.Pencil, ToggleAnnotations, 32, PenPalette.PencilHint(annotations != null)));
         foreach (var (name, color) in PenPalette.ColorsByName)
         {
@@ -382,26 +385,43 @@ internal sealed class MainWindow : Window
     async Task ProcessScreenshot()
     {
         if (busy || closing || screenshotPending || !IsEnabled || !IsVisible) return;
-        var bounds = monitor.Bounds;
-        var area = selectedArea ?? new CaptureArea(bounds.Left, bounds.Top, bounds.Width, bounds.Height);
         var directory = settings.OutputDirectory;
         screenshotPending = true;
         try
         {
-            var image = await Task.Run(() => Screenshot.Capture(area));
-            var work = (Native.Monitors().FirstOrDefault(m => area.X >= m.Bounds.Left && area.X < m.Bounds.Right && area.Y >= m.Bounds.Top && area.Y < m.Bounds.Bottom) ?? monitor).Work;
-            bool copied = await CopyPrint(image);
-            preview = new PrintPreview(image, area, work) { Owner = this };
-            preview.Show();
-            if (closing) preview.FinishForExit();
-            var final = await preview.Result;
-            preview = null;
-            if (final == null)
+            System.Windows.Media.Imaging.BitmapSource? final;
+            bool copied;
+            if (settings.SelectPrintArea)
             {
-                if (IsVisible && !closing) Activate();
-                return;
+                using var selection = new CancellationTokenSource();
+                printSelection = selection;
+                try { final = await PrintSelection.EditAsync(selection.Token); }
+                finally { printSelection = null; }
+                if (final == null) return;
+                copied = await CopyPrint(final);
             }
-            if (!ReferenceEquals(final, image) || !copied) copied = await CopyPrint(final);
+            else
+            {
+                var bounds = (selectedArea is { } recording
+                    ? Native.Monitors().FirstOrDefault(m => recording.X >= m.Bounds.Left && recording.X < m.Bounds.Right &&
+                        recording.Y >= m.Bounds.Top && recording.Y < m.Bounds.Bottom) ?? monitor
+                    : monitor).Bounds;
+                var area = new CaptureArea(bounds.Left, bounds.Top, bounds.Width, bounds.Height);
+                var image = await Task.Run(() => Screenshot.Capture(area));
+                var work = (Native.Monitors().FirstOrDefault(m => area.X >= m.Bounds.Left && area.X < m.Bounds.Right && area.Y >= m.Bounds.Top && area.Y < m.Bounds.Bottom) ?? monitor).Work;
+                copied = await CopyPrint(image);
+                preview = new PrintPreview(image, area, work) { Owner = this };
+                preview.Show();
+                if (closing) preview.FinishForExit();
+                final = await preview.Result;
+                preview = null;
+                if (final == null)
+                {
+                    if (IsVisible && !closing) Activate();
+                    return;
+                }
+                if (!ReferenceEquals(final, image) || !copied) copied = await CopyPrint(final);
+            }
             await Task.Run(() => Screenshot.Save(final, directory));
             if (!copied)
             {
@@ -416,7 +436,7 @@ internal sealed class MainWindow : Window
             if (session != null && !busy) { ShowPrintNotice("Falha ao salvar print"); }
             else if (IsVisible && !busy) UserMessages.Show(this, "Não foi possível salvar o print.", ex.Message);
         }
-        finally { preview = null; screenshotPending = false; }
+        finally { printSelection = null; preview = null; screenshotPending = false; }
     }
 
     static async Task<bool> CopyPrint(System.Windows.Media.Imaging.BitmapSource image)

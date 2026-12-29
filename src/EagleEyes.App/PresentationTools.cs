@@ -56,6 +56,14 @@ internal static class Screenshot
         finally { DeleteObject(handle); }
     }
 
+    internal static BitmapSource Crop(BitmapSource snapshot, Native.RECT bounds, CaptureArea area)
+    {
+        var rect = new Int32Rect(area.X - bounds.Left, area.Y - bounds.Top, area.Width, area.Height);
+        var image = new CroppedBitmap(snapshot, rect);
+        image.Freeze();
+        return image;
+    }
+
     internal static void Save(BitmapSource image, string directory)
     {
         Directory.CreateDirectory(directory);

@@ -219,3 +219,9 @@ O SDK .NET 11.0.101 compilou a versão 1.4.2 em Debug e Release sem avisos. `Eag
 `UI-Branding.ps1 -RequireBrandingReport` passou em 22 verificações. A opção Localizar última gravação mostrou uma mensagem quando a pasta estava vazia e selecionou o vídeo mais recente no Explorador após criar dois arquivos com formatos de nome diferentes. A chamada à API nativa do Windows corrigiu a seleção ausente na primeira abertura encontrada durante o teste interativo. Evidência em `.test-artifacts/brand-ui-1ec9cf29020945e08aa110a6e082285f/result.json`. Os diálogos e o aviso de atualização também passaram no teste de design, evidência em `.test-artifacts/design-c6666d063d194efc9fb09bc8d09aeee9`.
 
 O instalador final 1.4.2 passou em 28 verificações do `Installer-Smoke.ps1`, com a 1.4.1 como base. O upgrade reutilizou o motor FFmpeg verificado, sem novo download, preservou as preferências, os componentes e os vídeos de teste, gravou um MP4 H.264 chamado `EagleEyes-17-12-2026 - 09h06m55s.mp4` e concluiu a desinstalação isolada. Evidência em `.test-artifacts/installer-5a1bfaa35f8c46efa07237aef394f9eb/result.json`. A publicação da release no GitHub aguarda a liberação do usuário.
+
+Publicação de 17/12/2026: release estável v1.4.2 publicada no GitHub com autorização do usuário. A API pública retornou a versão como latest, o instalador de 56.337.140 bytes e seu SHA-256 esperado. EagleEyes.UpdateTests --live --candidate foi repetido após a publicação e aprovou 34 verificações, inclusive download e validação do instalador público.
+
+## 1.5.0 — 29/12/2026
+
+Build Release com SDK 11.0.101 sem avisos ou erros. Passaram 15 verificações do núcleo, 32 do editor e 31 do atualizador com o instalador candidato, incluindo tamanho e SHA-256. O teste simulou a resposta da API para a versão instalada 1.4.2. Captura ao vivo, instalação e atualização em outro PC não foram executadas nesta rodada.

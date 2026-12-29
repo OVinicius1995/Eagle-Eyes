@@ -65,11 +65,11 @@ if (candidateIndex >= 0)
     input.Position = 0;
     var candidateFeed = JsonSerializer.Serialize(new
     {
-        tag_name = "v1.4.2", draft = false, prerelease = false,
+        tag_name = "v1.5.0", draft = false, prerelease = false,
         assets = new[] { new { name = installer.Name, size = installer.Length, digest = "sha256:" + digest } }
     });
-    var candidate = UpdateService.Parse(candidateFeed, new Version(1, 4, 1, 0));
-    Check(candidate?.Size == installer.Length && candidate.Installer.AbsoluteUri.EndsWith("/v1.4.2/" + installer.Name), "Actual 1.4.2 release asset is accepted by the 1.4.1 updater");
+    var candidate = UpdateService.Parse(candidateFeed, new Version(1, 4, 2, 0));
+    Check(candidate?.Size == installer.Length && candidate.Installer.AbsoluteUri.EndsWith("/v1.5.0/" + installer.Name), "Actual 1.5.0 release asset is accepted by the 1.4.2 updater");
     await UpdateService.CopyVerifiedAsync(input, Stream.Null, candidate!, CancellationToken.None);
     Check(true, "Actual installer passes the updater size and SHA-256 validation");
 }
