@@ -2,6 +2,7 @@ name: Eagle Eyes 1.5.0
 on:
   push:
     branches: [publish/1.5.0]
+concurrency: publish-eagle-eyes-1-5-0
 permissions:
   contents: write
 jobs:
@@ -19,6 +20,7 @@ jobs:
       - name: Build and test
         shell: pwsh
         run: |
+          if ((git rev-parse HEAD) -ne '12c0f6a0d068a8d6cd1738294b0cb028fbd241ef') { throw 'Unexpected commit' }
           ./scripts/Build.ps1
           $exe = "$env:RUNNER_TEMP/innosetup.exe"
           Invoke-WebRequest https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe -OutFile $exe
