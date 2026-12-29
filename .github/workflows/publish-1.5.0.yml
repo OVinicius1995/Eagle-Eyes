@@ -1,14 +1,13 @@
-name: Eagle Eyes 1.5.0
+name: Verify Eagle Eyes 1.5.0
 on:
   push:
     branches: [publish/1.5.0]
-concurrency: publish-eagle-eyes-1-5-0
 permissions:
-  contents: write
+  contents: read
 jobs:
-  release:
+  verify:
     runs-on: windows-2022
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -17,62 +16,18 @@ jobs:
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
         with:
           dotnet-version: '11.0.101'
-      - name: Build and test
+      - name: Verify public installer with the updater
         shell: pwsh
         run: |
-          if ((git rev-parse HEAD) -ne '12c0f6a0d068a8d6cd1738294b0cb028fbd241ef') { throw 'Unexpected commit' }
-          ./scripts/Build.ps1
-          $exe = "$env:RUNNER_TEMP/innosetup.exe"
-          Invoke-WebRequest https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe -OutFile $exe
-          if ((Get-FileHash $exe).Hash -ne 'A549929319F9120716677C685535CA4671E4B937B5FDC87E2585F32D8EB30E8C') { throw 'Invalid Inno Setup' }
-          $proc = Start-Process $exe -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=C:\Inno674' -Wait -PassThru -WindowStyle Hidden
-          if ($proc.ExitCode) { throw 'Inno Setup failed' }
-          ./scripts/Prepare-Installer.ps1 -CompilerPath C:\Inno674\ISCC.exe
-          dotnet run --project tests/EagleEyes.UpdateTests -c Release --no-build -- --candidate artifacts/installer/1.5.0/EagleEyes-1.5.0-win-x64-Setup.exe
-          if ($LASTEXITCODE) { throw 'Candidate failed' }
-      - name: Publish verified assets
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $repo = 'OVinicius1995/Eagle-Eyes'
-          $commit = '12c0f6a0d068a8d6cd1738294b0cb028fbd241ef'
-          $tag = 'v1.5.0'
-          $setup = 'artifacts/installer/1.5.0/EagleEyes-1.5.0-win-x64-Setup.exe'
-          $notes = 'docs/releases/v1.5.0.md'
-          function Invoke-GitHubCli {
-              & gh @args
-              if ($LASTEXITCODE -ne 0) { throw 'GitHub CLI failed.' }
-          }
-          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ((Get-Content "$setup.sha256" -Raw).Trim() -cne "$hash  $([IO.Path]::GetFileName($setup))") { throw 'Checksum mismatch.' }
-          $ref = Invoke-GitHubCli api "repos/$repo/git/ref/heads/release/1.5.0" --jq .object.sha
-          if ($ref -ne $commit) { throw 'Unexpected release commit.' }
-          $releases = Invoke-GitHubCli api "repos/$repo/releases?per_page=100" | ConvertFrom-Json
-          $release = $releases | Where-Object tag_name -eq $tag
-          if (!$release) {
-              Invoke-GitHubCli release create $tag --repo $repo --target $commit --draft --title 'Eagle Eyes 1.5.0' --notes-file $notes
-              $release = (Invoke-GitHubCli api "repos/$repo/releases?per_page=100" | ConvertFrom-Json) | Where-Object tag_name -eq $tag
-              $id = $release.id
-              if (!$release.draft -or $release.target_commitish -ne $commit) { throw 'Unexpected draft.' }
-          } else {
-              if (!$release.draft -or $release.target_commitish -ne $commit) { throw 'Release already published or different target.' }
-              $id = $release.id
-          }
-          $api = "repos/$repo/releases/$id"
-          foreach ($file in @($setup, "$setup.sha256")) {
-              $name = [IO.Path]::GetFileName($file)
-              $digest = 'sha256:' + (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
-              $draft = Invoke-GitHubCli api $api | ConvertFrom-Json
-              if (!$draft.draft) { throw 'Expected draft.' }
-              if ($name -notin $draft.assets.name) { Invoke-GitHubCli release upload $tag $file --repo $repo }
-              $draft = Invoke-GitHubCli api $api | ConvertFrom-Json
-              $asset = $draft.assets | Where-Object name -eq $name
-              if ($asset.size -ne (Get-Item $file).Length -or $asset.digest -ne $digest) { throw "Asset mismatch: $name" }
-          }
-          if ($draft.assets.Count -ne 2) { throw 'Unexpected assets.' }
-          Invoke-GitHubCli release edit $tag --repo $repo --draft=false --latest
-          $latest = Invoke-GitHubCli api "repos/$repo/releases/latest" | ConvertFrom-Json
-          if ($latest.id -ne $id -or $latest.tag_name -ne $tag) { throw 'Check latest release.' }
-          Write-Host $latest.html_url
+          $api = 'https://api.github.com/repos/OVinicius1995/Eagle-Eyes'
+          $release = Invoke-RestMethod "$api/releases/latest"
+          if ($release.tag_name -ne 'v1.5.0' -or $release.draft -or $release.prerelease) { throw 'Not latest' }
+          $tag = Invoke-RestMethod "$api/git/ref/tags/v1.5.0"
+          if ($tag.object.sha -ne '12c0f6a0d068a8d6cd1738294b0cb028fbd241ef') { throw 'Unexpected commit' }
+          $asset = $release.assets | Where-Object name -eq 'EagleEyes-1.5.0-win-x64-Setup.exe'
+          $sum = $release.assets | Where-Object name -eq ($asset.name + '.sha256')
+          Invoke-WebRequest $sum.browser_download_url -OutFile checksum.txt
+          $expected = $asset.digest.Substring(7) + '  ' + $asset.name
+          if ((Get-Content checksum.txt -Raw).Trim() -cne $expected) { throw 'Invalid checksum file' }
+          dotnet run --project tests/EagleEyes.UpdateTests -c Release -- --live
+          if ($LASTEXITCODE) { throw 'Download failed' }
